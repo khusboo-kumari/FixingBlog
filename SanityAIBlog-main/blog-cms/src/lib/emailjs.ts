@@ -30,11 +30,12 @@ export const initEmailJS = () => {
 /**
  * Send an email using EmailJS
  * @param {string} name - Sender's name
+ * @param {string} phone - Sender's phone number
  * @param {string} email - Sender's email
  * @param {string} message - Message content
  * @returns {Promise} EmailJS send result
  */
-export const sendContactEmail = async (name: string, email: string, message: string) => {
+export const sendContactEmail = async (name: string, phone: string, email: string, message: string) => {
   try {
     // Initialize EmailJS
     initEmailJS();
@@ -45,6 +46,7 @@ export const sendContactEmail = async (name: string, email: string, message: str
     // Prepare template parameters based on default EmailJS template
     const templateParams = {
       from_name: name,
+      from_phone: phone,
       from_email: email, 
       message: message,
       reply_to: email,

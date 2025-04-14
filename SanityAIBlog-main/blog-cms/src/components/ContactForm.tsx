@@ -12,6 +12,7 @@ export default function ContactForm({ onClose }: { onClose: () => void }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
+    phone: '',
     message: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -30,15 +31,21 @@ export default function ContactForm({ onClose }: { onClose: () => void }) {
         template: EmailJSConfig.TEMPLATE_ID
       });
       
+      // Format the message in the desired template
+      const formattedMessage = `Name: ${formData.name}
+Email: ${formData.email}
+Phone Number: ${formData.phone}
+What can we help you with?: ${formData.message}`;
+      
       // Send email directly using EmailJS
       const result = await emailjs.send(
         EmailJSConfig.SERVICE_ID,
         EmailJSConfig.TEMPLATE_ID,
         {
-          // Parameters for default EmailJS template
+          message: formattedMessage,
           from_name: formData.name,
           from_email: formData.email,
-          message: formData.message,
+          from_phone: formData.phone,
           reply_to: formData.email,
           to_name: 'Blog Admin',
           to_email: EmailJSConfig.RECIPIENT_EMAIL
@@ -63,6 +70,7 @@ export default function ContactForm({ onClose }: { onClose: () => void }) {
       setFormData({
         name: '',
         email: '',
+        phone: '',
         message: ''
       });
       
@@ -152,6 +160,20 @@ export default function ContactForm({ onClose }: { onClose: () => void }) {
               />
               <label className="absolute left-4 -top-3 bg-[#f5f0e6] px-2 text-sm text-[#8b572a] transition-all duration-300">
                 Your Email
+              </label>
+            </div>
+
+            <div className="relative">
+              <input
+                type="tel"
+                required
+                className="w-full px-6 py-4 bg-white border-2 border-[#d4b594] rounded-xl focus:border-[#8b572a] outline-none transition duration-300 peer text-gray-900 placeholder-gray-500"
+                placeholder="Your phone number"
+                value={formData.phone}
+                onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+              />
+              <label className="absolute left-4 -top-3 bg-[#f5f0e6] px-2 text-sm text-[#8b572a] transition-all duration-300">
+                Your Phone
               </label>
             </div>
 
