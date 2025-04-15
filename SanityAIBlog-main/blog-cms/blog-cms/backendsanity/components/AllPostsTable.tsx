@@ -6,10 +6,10 @@ import { UserComponent } from 'sanity/desk'
 import { createClient } from '@sanity/client'
 
 // Initialize Sanity Client
-const sanityClient = createClient({
+const client = createClient({
   projectId: 'w13yoxnx',
-  dataset: 'production',
-  apiVersion: '2025-02-07',
+  dataset: 'blog',
+  apiVersion: '2024-03-14',
   token: 'skTu3lm4LDUyDKS6efGbD7iPFIOX2DabdGVuWh8zd8P0bNkeqLH6fnDgMwueUdug6JyyAxUkLi6agNC1oz6qe6ZfrsqYttRD6oBllUU7ApXW9uAYiaeVYxikKLcJOjaMM4TQQrRLGW02iTcNcwtOtqHtKRZ7xVwHdDazPnzJaFXmlI4raNOl',
   useCdn: false,
   perspective: 'raw'
@@ -36,7 +36,7 @@ const AllPostsTable = forwardRef(function AllPostsTable(
 
   const fetchPosts = async () => {
     try {
-      const fetchedPosts = await sanityClient.fetch(`*[_type == "post"] | order(publishedAt desc) {
+      const fetchedPosts = await client.fetch(`*[_type == "post"] | order(publishedAt desc) {
         _id,
         title,
         category,
@@ -52,7 +52,7 @@ const AllPostsTable = forwardRef(function AllPostsTable(
   const deletePost = async (postId: string) => {
     if (window.confirm('Are you sure you want to delete this post?')) {
       try {
-        await sanityClient.delete(postId);
+        await client.delete(postId);
         await fetchPosts();
         console.log('Post deleted successfully');
       } catch (error) {

@@ -6,10 +6,10 @@ import structure from './structure'
 
 export default defineConfig({
   name: 'default',
-  title: 'Blog CMS',
+  title: 'blog-cms',
   
   projectId: 'w13yoxnx',
-  dataset: 'production',
+  dataset: 'blog',
   basePath: '/studio',
   apiVersion: '2025-02-07',
 

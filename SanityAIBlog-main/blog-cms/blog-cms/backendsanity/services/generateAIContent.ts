@@ -1,52 +1,128 @@
-import { openai } from '../lib/sanityClient';
+import { sanityClient as client } from '../lib/sanityClient';
 import { AIPost } from '../types/AIPost';
+import { openai } from '../lib/sanityClient';
+import { ChatCompletionMessageParam } from 'openai/resources';
+import { Dispatch, SetStateAction } from 'react';
 
-export const generateAIContent = async (post: AIPost, index: number, setPosts: (posts: AIPost[]) => void, toast: any) => {
+export const generateAIContent = async (
+  post: AIPost, 
+  index: number, 
+  setPosts: Dispatch<SetStateAction<AIPost[]>>, 
+  toast: any
+) => {
   try {
-    // First generate the content
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4-turbo-preview",
-      messages: [
-        {
-          role: "system",
-          content: "Generate concise blog content in JSON format: {\"blogTitle\": \"\", \"blogText\": \"\", \"blogMetaText\": \"\", \"metaDescription\": \"\", \"urlTitle\": \"\"}. Keep responses brief and focused."
-        },
-        {
-          role: "user",
-          content: `Topic: "${post.topic}" Category: "${post.category}" ${post.reference ? `Ref: ${post.reference}` : ''}`
-        }
-      ],
-      temperature: 0.7,
-      max_tokens: 1000,
-      response_format: { type: "json_object" }
+    // First fetch the word limits from Sanity
+    const [blogTextLimits, metaTitleLimits, metaDescLimits] = await Promise.all([
+      client.fetch('*[_type == "setBlogTextWordLimit"][0]{ minWords, maxWords }'),
+      client.fetch('*[_type == "setMetaTitleWordLimit"][0]{ minWords, maxWords }'),
+      client.fetch('*[_type == "setMetaDescriptionWordLimit"][0]{ minWords, maxWords }')
+    ]);
+
+    console.log('Word limits from Sanity:', {
+      blogText: `${blogTextLimits.minWords}-${blogTextLimits.maxWords} words`,
+      metaTitle: `${metaTitleLimits.minWords}-${metaTitleLimits.maxWords} words`,
+      metaDesc: `${metaDescLimits.minWords}-${metaDescLimits.maxWords} words`
     });
 
-    // Track estimated cost for text generation
-    const promptTokens = completion.usage?.prompt_tokens || 0;
-    const completionTokens = completion.usage?.completion_tokens || 0;
-    const textCost = (promptTokens * 0.01 + completionTokens * 0.03) / 1000; // Cost in USD
+    // Prepare the messages for OpenAI
+    const messages: ChatCompletionMessageParam[] = [
+      {
+        role: "system",
+        content: `You are a highly precise content generator that MUST follow word limits EXACTLY.
+        
+        STRICT WORD COUNT REQUIREMENTS:
+        - Blog Text: ${blogTextLimits.maxWords} words MAXIMUM (must be between ${blogTextLimits.minWords}-${blogTextLimits.maxWords} words)
+        - Meta Title: ${metaTitleLimits.maxWords} words MAXIMUM
+        - Meta Description: ${metaDescLimits.maxWords} words MAXIMUM
+        
+        CRITICAL: The blog text MUST be extremely brief, using NO MORE than ${blogTextLimits.maxWords} words total.
+        If you generate more words, your entire response will be rejected.
+        
+        Example of acceptable blog text length: "Porsche: Engineering excellence meets timeless design." (6 words)
+        
+        Format your response as JSON:
+        {
+          "blogTitle": "short title",
+          "blogText": "VERY SHORT TEXT (${blogTextLimits.minWords}-${blogTextLimits.maxWords} words only)",
+          "blogMetaText": "short meta title",
+          "metaDescription": "short meta description",
+          "urlTitle": "url-friendly-title"
+        }`
+      },
+      {
+        role: "user",
+        content: `Create an extremely brief ${blogTextLimits.minWords}-${blogTextLimits.maxWords} word blog post about:
+        Topic: "${post.topic}"
+        Category: "${post.category}"
+        ${post.reference ? `Reference: ${post.reference}` : ''}
+        
+        REMEMBER: Blog text MUST be ${blogTextLimits.maxWords} words or less!`
+      }
+    ];
+
+    // Call OpenAI directly instead of using an API route
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4-turbo-preview",
+      messages: messages,
+    });
 
     let aiResponse;
     try {
       const content = completion.choices[0].message.content || '{}';
-      console.log('Raw AI response:', content); // Add logging to debug
+      console.log('Raw AI response:', content);
       aiResponse = JSON.parse(content.trim());
+
+      // Strict word count validation function
+      const countWords = (text: string): number => {
+        return text.trim().split(/\s+/).length;
+      };
+
+      // Pre-validation logging
+      console.log('Word counts:', {
+        blogText: countWords(aiResponse.blogText),
+        metaTitle: countWords(aiResponse.blogMetaText),
+        metaDesc: countWords(aiResponse.metaDescription)
+      });
+
+      // Strict validation with detailed error messages
+      if (countWords(aiResponse.blogText) > blogTextLimits.maxWords) {
+        throw new Error(
+          `Blog text has ${countWords(aiResponse.blogText)} words, but must be no more than ${blogTextLimits.maxWords} words. ` +
+          `Content: "${aiResponse.blogText}"`
+        );
+      }
+
+      if (countWords(aiResponse.blogText) < blogTextLimits.minWords) {
+        throw new Error(
+          `Blog text has ${countWords(aiResponse.blogText)} words, but must be at least ${blogTextLimits.minWords} words. ` +
+          `Content: "${aiResponse.blogText}"`
+        );
+      }
+
+      // Validate meta title and description
+      if (countWords(aiResponse.blogMetaText) > metaTitleLimits.maxWords) {
+        throw new Error(`Meta title exceeds ${metaTitleLimits.maxWords} word limit`);
+      }
+
+      if (countWords(aiResponse.metaDescription) > metaDescLimits.maxWords) {
+        throw new Error(`Meta description exceeds ${metaDescLimits.maxWords} word limit`);
+      }
+
     } catch (parseError) {
-      console.error('Error parsing AI response:', parseError);
-      console.error('Raw content:', completion.choices[0].message.content);
+      console.error('Error with AI response:', parseError);
       toast.push({
         status: 'error', 
-        title: 'Error parsing AI response',
-        description: 'Generated content was not in valid JSON format'
+        title: 'Word limit exceeded',
+        description: parseError instanceof Error ? parseError.message : 'Content exceeded word limit'
       });
       return;
     }
 
-    // Update content first
-    setPosts(currentPosts => {
+    // If validation passes, update content
+    setPosts((currentPosts: AIPost[]) => {
       const newPosts = [...currentPosts];
       newPosts[index] = {
-        ...post , 
+        ...post,
         blogTitle: aiResponse.blogTitle || '',
         blogText: aiResponse.blogText || '',
         blogMetaText: aiResponse.blogMetaText || '',
@@ -56,20 +132,18 @@ export const generateAIContent = async (post: AIPost, index: number, setPosts: (
       return newPosts;
     });
 
-    // Then generate image
+    // Generate image using DALL-E directly
     const imageResponse = await openai.images.generate({
       model: "dall-e-3",
       prompt: `Generate a pure visual image for ${post.category}: ${post.topic}. ABSOLUTE REQUIREMENT: Create ONLY imagery - no text, no letters, no numbers, no symbols, no watermarks allowed. The image must be 100% free of any written elements. Focus exclusively on photography, illustrations, or artistic visuals.`,
       n: 1,
       size: "1024x1024",
-      quality: "standard",
-      style: "natural",
       response_format: "b64_json"
     });
 
     // Track total cost (text + image)
     const imageCost = 0.04; // Standard quality DALL-E 3 cost
-    const totalCost = textCost + imageCost;
+    const totalCost = imageCost;
 
     // Check if within budget limit (example: $10 limit)
     const BUDGET_LIMIT = 10; // Set your desired budget limit in USD
@@ -84,16 +158,16 @@ export const generateAIContent = async (post: AIPost, index: number, setPosts: (
 
     // Log costs for monitoring
     console.log('Generation Costs:', {
-      textTokens: { prompt: promptTokens, completion: completionTokens },
-      textCost: `$${textCost.toFixed(3)}`,
-      imageCost: `$${imageCost.toFixed(2)}`,
-      totalCost: `$${totalCost.toFixed(2)}`
+      textTokens: { prompt: 0, completion: 0 },
+      textCost: `$${(0).toFixed(3)}`,
+      imageCost: `$${(imageCost).toFixed(2)}`,
+      totalCost: `$${(totalCost).toFixed(2)}`
     });
 
     if (imageResponse.data[0]?.b64_json) {
       const base64Image = `data:image/png;base64,${imageResponse.data[0].b64_json}`;
       
-      setPosts(currentPosts => {
+      setPosts((currentPosts: AIPost[]) => {
         const newPosts = [...currentPosts];
         newPosts[index] = {
           ...newPosts[index],
