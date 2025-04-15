@@ -43,9 +43,6 @@ export default (S: StructureBuilder) =>
       S.documentTypeListItem('category')
         .title('Categories')
         .icon(FiTag),
-      S.documentTypeListItem('logo')
-        .title('Logo')
-        .icon(FiImage),
 
       // Settings Section
       S.listItem()
@@ -78,7 +75,10 @@ export default (S: StructureBuilder) =>
                   S.document()
                     .schemaType('setMetaDescriptionWordLimit')
                     .documentId('setMetaDescriptionWordLimit')
-                )
+                ),
+              S.documentTypeListItem('logo')
+                .title('Logo')
+                .icon(FiImage)
             ])
         )
     ]) 
