@@ -49,13 +49,18 @@ export const generatePostsStyles = {
   imageContainer: {
     position: 'relative' as const,
     width: '100%',
-    minHeight: '100px'
+    minHeight: '100px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: '1px solid var(--card-border-color)',
+    borderRadius: '4px',
+    overflow: 'hidden'
   } as CSSProperties,
 
   image: {
     width: '100%',
-    height: 'auto',
-    maxHeight: '100px',
+    height: '100px',
     objectFit: 'cover' as const,
     borderRadius: '4px',
     display: 'block'

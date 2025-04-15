@@ -11,6 +11,20 @@ export interface AIPost {
   urlTitle: string;
   author: string;
   createdAt: string;
-  imageUrl?: string;
-  imageAsset?: { _type: string; asset: { _ref: string } };
+  mainImage?: {
+    _type: 'image';
+    asset: {
+      _type: 'reference';
+      _ref: string;
+    };
+    hotspot?: {
+      x: number;
+      y: number;
+      height: number;
+      width: number;
+    };
+  };
+  imageAsset?: {
+    _id: string;
+  };
 } 

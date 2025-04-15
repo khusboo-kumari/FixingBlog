@@ -14,7 +14,11 @@ export const publishPost = async (post: AIPost, toast: any) => {
 
     // Handle image upload to Sanity
     let imageAsset;
-    if (post.blogImage && post.blogImage.startsWith('data:image')) {
+    if (post.mainImage?.asset?._ref) {
+      // If we already have a mainImage with asset from generation, use that
+      imageAsset = { _id: post.mainImage.asset._ref };
+      console.log('Using existing Sanity image asset:', imageAsset._id);
+    } else if (post.blogImage && post.blogImage.startsWith('data:image')) {
       try {
         // Convert base64 to buffer
         const base64Data = post.blogImage.split(',')[1];
@@ -25,6 +29,7 @@ export const publishPost = async (post: AIPost, toast: any) => {
           contentType: 'image/png',
           filename: `${post.urlTitle}-image.png`
         });
+        console.log('Uploaded new image to Sanity:', imageAsset._id);
       } catch (error) {
         console.error('Error uploading image:', error);
         toast.push({
@@ -50,6 +55,12 @@ export const publishPost = async (post: AIPost, toast: any) => {
         asset: {
           _type: "reference",
           _ref: imageAsset._id
+        },
+        hotspot: post.mainImage?.hotspot || {
+          x: 0.5,
+          y: 0.5,
+          height: 1,
+          width: 1
         }
       } : undefined,
       categories: [{

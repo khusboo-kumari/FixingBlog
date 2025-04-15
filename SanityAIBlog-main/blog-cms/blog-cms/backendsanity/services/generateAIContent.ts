@@ -167,20 +167,81 @@ export const generateAIContent = async (
     if (imageResponse.data[0]?.b64_json) {
       const base64Image = `data:image/png;base64,${imageResponse.data[0].b64_json}`;
       
-      setPosts((currentPosts: AIPost[]) => {
-        const newPosts = [...currentPosts];
-        newPosts[index] = {
-          ...newPosts[index],
-          blogImage: base64Image,
-          imageUrl: base64Image
-        };
-        return newPosts;
-      });
+      try {
+        // Convert base64 to blob for Sanity upload
+        const fetchResponse = await fetch(base64Image);
+        const blob = await fetchResponse.blob();
 
-      toast.push({
-        status: 'success',
-        title: 'Content and image generated successfully'
-      });
+        // Upload blob to Sanity
+        const imageAsset = await client.assets.upload('image', blob, {
+          filename: `${post.topic || 'blog'}-image.png`,
+          contentType: 'image/png'
+        });
+
+        // Create Sanity image reference with proper typing
+        const sanityImage = {
+          _type: 'image' as const,
+          asset: {
+            _type: 'reference' as const,
+            _ref: imageAsset._id
+          },
+          hotspot: {
+            x: 0.5,
+            y: 0.5,
+            height: 1,
+            width: 1
+          }
+        };
+
+        // Update posts with both base64 for display and Sanity asset reference
+        setPosts((currentPosts: AIPost[]) => {
+          const newPosts = [...currentPosts];
+          const updatedPost = {
+            ...newPosts[index],
+            blogImage: base64Image,  // Store base64 for immediate UI display
+            mainImage: sanityImage   // Store Sanity reference for Blog Image field
+          };
+
+          // Log the update for verification
+          console.log('Updating post with image:', {
+            hasBlogImage: !!updatedPost.blogImage,
+            hasMainImage: !!updatedPost.mainImage,
+            imageAssetId: imageAsset._id,
+            base64Length: base64Image.length,
+            sanityRef: sanityImage.asset._ref,
+            fullMainImage: JSON.stringify(sanityImage),
+            imageUrl: `https://cdn.sanity.io/images/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/production/${imageAsset._id.replace('image-', '').replace('-png', '')}.png`
+          });
+
+          newPosts[index] = updatedPost;
+          return newPosts;
+        });
+
+        // Double-check the update was successful
+        setPosts((currentPosts: AIPost[]) => {
+          const currentPost = currentPosts[index];
+          if (!currentPost.blogImage || !currentPost.mainImage) {
+            console.error('Image update verification failed:', {
+              hasBlogImage: !!currentPost.blogImage,
+              hasMainImage: !!currentPost.mainImage
+            });
+          }
+          return currentPosts;
+        });
+
+        toast.push({
+          status: 'success',
+          title: 'Content and image generated successfully',
+          description: 'Image has been generated and will appear in both preview and Blog Image field'
+        });
+      } catch (imageError) {
+        console.error('Error handling image:', imageError);
+        toast.push({
+          status: 'error',
+          title: 'Error with image',
+          description: imageError instanceof Error ? imageError.message : 'Unknown error'
+        });
+      }
     }
 
   } catch (error) {

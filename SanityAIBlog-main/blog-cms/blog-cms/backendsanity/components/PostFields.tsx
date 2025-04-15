@@ -67,29 +67,138 @@ export const PostFields: React.FC<PostFieldsProps> = ({
         />
       </Box>
       <Box flex={2}>
-        {post.imageUrl ? (
-          <div style={generatePostsStyles.imageContainer}>
-            <img 
-              src={post.imageUrl} 
-              alt="Generated blog image"
-              style={generatePostsStyles.image}
-              onError={(e) => {
-                console.error('Image failed to load:', post.imageUrl);
-                const img = e.target as HTMLImageElement;
-                if (!img.src.startsWith('data:')) {
-                  img.src = post.blogImage;
-                }
-              }}
-            />
-          </div>
-        ) : (
-          <TextInput
-            value={post.blogImage}
-            onChange={(event) => updatePost('blogImage', event.currentTarget.value)}
-            placeholder="AI will generate image"
-            padding={3}
-          />
-        )}
+        {(() => {
+          const hasImage = post.blogImage || (post.mainImage && post.mainImage.asset);
+          
+          if (hasImage) {
+            const imageSource = post.blogImage || (post.mainImage?.asset._ref 
+              ? `https://cdn.sanity.io/images/${process.env.NEXT_PUBLIC_SANITY_PROJECT_ID}/production/${post.mainImage.asset._ref.replace('image-', '').replace('-png', '')}.png`
+              : '');
+            
+            if (!imageSource) return null;
+
+            return (
+              <div style={{
+                width: '100%',
+                position: 'relative',
+                backgroundColor: 'var(--card-bg-color)',
+                border: '1px solid var(--card-border-color)',
+                borderRadius: '4px',
+                overflow: 'hidden'
+              }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: '7px',
+                  gap: '8px',
+                  borderBottom: '1px solid var(--card-border-color)',
+                  backgroundColor: 'var(--card-code-bg-color)'
+                }}>
+                  <div style={{
+                    width: '24px',
+                    height: '24px',
+                    position: 'relative',
+                    overflow: 'hidden',
+                    borderRadius: '2px',
+                    flexShrink: 0,
+                    backgroundColor: 'var(--card-bg-color)'
+                  }}>
+                    <img 
+                      src={imageSource}
+                      alt="Generated blog image"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover'
+                      }}
+                      onLoad={() => {
+                        console.log('Image loaded successfully:', {
+                          source: imageSource,
+                          type: post.blogImage ? 'preview' : 'sanity'
+                        });
+                      }}
+                      onError={(e) => {
+                        console.error('Image failed to load:', {
+                          source: imageSource,
+                          hasBlogImage: !!post.blogImage,
+                          hasMainImage: !!post.mainImage,
+                          mainImageRef: post.mainImage?.asset._ref
+                        });
+                      }}
+                    />
+                  </div>
+                  <div style={{
+                    flex: 1,
+                    fontSize: '13px',
+                    color: 'var(--card-fg-color)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}>
+                    {post.mainImage?.asset._ref?.replace('image-', '').replace('-png', '.png') || 'Generated image'}
+                  </div>
+                </div>
+                <div style={{
+                  padding: '10px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '100px',
+                  backgroundColor: 'var(--card-bg-color)'
+                }}>
+                  <img 
+                    src={imageSource}
+                    alt="Generated blog image preview"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: '200px',
+                      objectFit: 'contain'
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div style={{
+              width: '100%',
+              position: 'relative',
+              backgroundColor: 'var(--card-bg-color)',
+              border: '1px solid var(--card-border-color)',
+              borderRadius: '4px',
+              overflow: 'hidden'
+            }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                padding: '7px',
+                gap: '8px',
+                borderBottom: '1px solid var(--card-border-color)',
+                backgroundColor: 'var(--card-code-bg-color)'
+              }}>
+                <div style={{
+                  fontSize: '13px',
+                  color: 'var(--card-fg-color)',
+                }}>
+                  AI will generate image
+                </div>
+              </div>
+              <div style={{
+                padding: '10px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '100px',
+                backgroundColor: 'var(--card-bg-color)',
+                color: 'var(--card-fg-color-dimmed)',
+                fontSize: '13px'
+              }}>
+                No image selected
+              </div>
+            </div>
+          );
+        })()}
       </Box>
       <Box flex={2}>
         <TextInput
